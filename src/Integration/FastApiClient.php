@@ -12,6 +12,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /** Wire format is a proposed adapter contract until validated with the IA team. */
 final class FastApiClient
 {
+    public function isConfigured(): bool { return $this->baseUrl !== '' && $this->analysisPath !== '' && $this->apiKey !== ''; }
     public function __construct(
         private HttpClientInterface $http,
         #[Autowire('%env(AI_BASE_URL)%')] private string $baseUrl,

@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Exception\{ConflictHttpException, GoneHttpExcep
 
 final class InvitationService
 {
-    public function __construct(private EntityManagerInterface $em, private AccountService $accounts, private MailerInterface $mailer) {}
+    public function __construct(private EntityManagerInterface $em, private AccountService $accounts, private MailerInterface $mailer, #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(MAILER_FROM)%')] private string $from) {}
 
     public function invite(Agency $agency, string $email, string $role): Invitation
     {
@@ -23,7 +23,7 @@ final class InvitationService
             $this->em->persist($invitation);
             $this->em->flush();
             // Text only; the frontend constructs its acceptance screen from this token.
-            $this->mailer->send((new Email())->from('no-reply@renovia.test')->to($invitation->getEmail())->subject('Invitation Renovia')->text("Une agence vous invite sur Renovia. Code à usage unique (24 heures) :\n".$token));
+            $this->mailer->send((new Email())->from($this->from)->to($invitation->getEmail())->subject('Invitation Renovia')->text("Une agence vous invite sur Renovia. Code à usage unique (24 heures) :\n".$token));
             return $invitation;
         });
     }

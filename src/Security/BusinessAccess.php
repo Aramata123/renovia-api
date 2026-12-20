@@ -15,6 +15,7 @@ final class BusinessAccess
 
     public function run(string $class, int $id, User $actor, callable $operation, bool $agencyOnly = false): mixed
     {
+        if (!$actor->isActive()) { throw new AccessDeniedHttpException(); }
         $isStaff = $actor->getAgency() !== null && (in_array('ROLE_AGENT', $actor->getRoles(), true) || in_array('ROLE_AGENCY_ADMIN', $actor->getRoles(), true));
         if ($isStaff) {
             $subject = $this->em->find($class, $id) ?? throw new NotFoundHttpException();

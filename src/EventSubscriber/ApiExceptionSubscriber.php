@@ -44,6 +44,7 @@ final class ApiExceptionSubscriber implements EventSubscriberInterface
             415 => 'Type de contenu non pris en charge.',
             422 => 'Données invalides.',
             429 => 'Trop de requêtes.',
+            503 => 'Service externe indisponible ou non configuré.',
             default => $status >= 500 ? 'Erreur interne du serveur.' : 'La requête a échoué.',
         };
 

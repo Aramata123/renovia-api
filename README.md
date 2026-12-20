@@ -1,154 +1,155 @@
 # API Renovia
 
-API REST du projet scolaire RENOV-AI, développée avec Symfony. Elle porte les données métier de rénovation immobilière et communiquera avec le service IA FastAPI. MongoDB concerne l'entrepôt de données ; la base métier de cette API est MySQL.
+Backend REST Symfony du projet scolaire RENOV-AI. Cette API gère les agences, les utilisateurs, les artisans, les logements, les dossiers, les photos, les anomalies, les demandes, les devis et les interventions. Le frontend, le service IA FastAPI et l'entrepôt MongoDB relèvent des autres lots de l'équipe.
 
-## Technologies
+## État de livraison
 
-- PHP 8.2 ou supérieur, extension `pdo_mysql`.
-- Symfony 7.4, Doctrine ORM et Doctrine Migrations.
-- MySQL 26.10.0.1 pour l'environnement Docker fourni.
-- Composer ; Docker Desktop facultatif si un serveur MySQL compatible est déjà disponible.
+Le code Symfony est disponible sur les branches de travail, sans fusion automatique dans `develop`. Voir [le suivi par ticket](docs/SUIVI-BACKEND.md). Les contrats réels FastAPI/collecte VM4 et le SMTP de l'équipe n'ont pas été fournis : les adaptateurs sont configurables et testés avec des simulations, mais leur interopérabilité réelle reste à valider. Un connecteur non configuré retourne HTTP 503 à la demande d'analyse/export.
 
-## Travail réalisé
+## Prérequis
 
-- Initialisation du backend Symfony et de la route `GET /api/health` (socle initial REN-40, à rapprocher de REN-95 dans le Jira actuel).
-- Installation et configuration de Doctrine ORM et des migrations pour MySQL.
-- REN-99 : modélisation des agences, utilisateurs, profils artisans, partenariats agence-artisan et zones d'intervention.
-- Modélisation des logements, dossiers historiques, documents, photos, analyses et anomalies.
-- Modélisation des demandes et destinataires, devis et lignes, interventions.
-- Rôles définis : administrateur d'agence, agent, artisan. Un compte artisan peut être indépendant d'une agence et référencé par plusieurs agences.
-- Statuts des demandes/devis : en attente, accepté, refusé ; interventions : en cours, à revoir, terminé.
-- Migration initiale pour base vide, avec contraintes d'unicité sur le dossier actif d'un logement et sur l'acceptation d'une demande par un seul artisan.
-- Montants stockés en décimal ; contrôles métier sur les rattachements aux dossiers/agences.
-- Correctifs Symfony appliqués dans la branche 7.4.
+- PHP 8.2 ou supérieur avec `pdo_mysql`, `openssl`, `sodium`, `gd`, `ctype`, `iconv` et les extensions nécessaires à PHPUnit (DOM/XML/mbstring).
+- Composer, Git et Docker Desktop pour l'environnement fourni.
+- MySQL 26.10.0.1, Symfony 7.4, Doctrine ORM/Migrations.
+- Redis et worker PHP via le profil Docker `async` ; pas d'extension Redis Windows nécessaire pour le chemin recommandé.
 
-Le commit REN-99 a livré le modèle. La suite locale ajoute les premiers endpoints, JWT, voters et filtre d'agence décrits ci-dessous. L'algorithme de proximité/disponibilité, les traitements IA, les transitions Workflow et les emails restent à réaliser. La présence d'un champ de statut ne signifie pas que son workflow est déjà implémenté.
-
-Voir [le modèle et ses règles](docs/REN-99-modele-donnees.md) et [le brouillon de PR](docs/REN-99-pull-request.md).
+Ne pas confondre MySQL avec MariaDB fourni par certaines installations XAMPP. Utiliser la version réelle du serveur dans `DATABASE_URL`. Les identifiants du Compose sont des exemples de développement local.
 
 ## Installation locale sous PowerShell
 
 ```powershell
 composer install
+docker compose up -d --wait database mailer
 $env:OPENSSL_CONF = 'C:/xampp/php/extras/ssl/openssl.cnf'
 php bin/console lexik:jwt:generate-keypair --skip-if-exists
-docker compose up -d --wait database
 php bin/console doctrine:migrations:migrate --no-interaction
+docker compose --profile async up -d --build worker outbox
 php -S 127.0.0.1:8000 -t public
 ```
 
-La configuration fournie utilise MySQL sur `127.0.0.1:3307` pour éviter le port 3306 de XAMPP. Les identifiants dans `.env` et Compose sont des exemples réservés au développement local. Pour un autre serveur, définir `DATABASE_URL` dans `.env.local`, ignoré par Git, avec la version réelle du serveur. Le service MySQL fourni possède déjà sa base `renovia` ; aucune commande de création supplémentaire n'est nécessaire.
+Le serveur MySQL écoute sur `127.0.0.1:3307`, l'API sur `127.0.0.1:8000`, le SMTP local Mailpit sur `127.0.0.1:1025` et sa boîte de réception sur `http://127.0.0.1:8025`. Redis n'expose aucun port public.
 
-Ouvrir `http://127.0.0.1:8000/api/health`. Pour arrêter MySQL sans supprimer ses données : `docker compose stop database`.
+Configurer les vrais paramètres dans `.env.local` ou les secrets du déploiement, jamais dans le code. Les clés JWT dans `config/jwt/`, leurs phrases de passe locales, `var/`, les images et les sauvegardes sont ignorés par Git. Une phrase de passe particulière pour les clés de test peut être définie dans `.env.test.local`. En production : clés propres au déploiement, `APP_ENV=prod`, `APP_DEBUG=0`, `APP_SECRET` privé, HTTPS et configuration SMTP réelle. Le serveur PHP intégré et les exemples Compose servent au développement.
 
-Les migrations initiales sont destinées à une base vide. Ne pas remplacer les migrations par `doctrine:schema:update --force`. Le retour arrière de la migration initiale supprime les tables métier et leurs données : ne l'essayer que sur une base de test jetable.
+Pour arrêter les services sans supprimer les volumes : `docker compose --profile async stop`.
 
-## Vérifications
+## Documentation et connexion
+
+- Interface Swagger : `http://127.0.0.1:8000/api/v1/doc`.
+- Document OpenAPI : `/api/v1/doc.json`.
+- Santé : `GET /api/v1/health` ; `/api/health` reste compatible.
+- Connexion : `POST /api/v1/auth/login` avec `email` et `password`.
+- Routes protégées : `Authorization: Bearer <token>`.
+
+Le JWT expire après une heure. Les comptes désactivés et les jetons invalides/expirés sont refusés. Les mots de passe sont hachés via Symfony et ne sont jamais renvoyés dans les profils. Les rôles fixes sont `ROLE_AGENCY_ADMIN`, `ROLE_AGENT` et `ROLE_ARTISAN`. L'administrateur d'agence hérite des droits d'agent.
+
+## Parcours et endpoints
+
+Les listes principales utilisent `?page=1` et une taille fixe de 20. Les suppressions avec des dépendances sont refusées avec HTTP 409, sans cascade effaçant l'historique. PUT remplace les champs modifiables ; un champ facultatif omis est remis à NULL. Les valeurs NULL explicites dans les entrées sont refusées.
+
+| Groupe | Endpoints principaux |
+| --- | --- |
+| Comptes | `POST /api/v1/agencies/register`, `POST /api/v1/artisans/register`, `GET /api/v1/me`, `GET /api/v1/users`, `POST /api/v1/users/{id}/deactivate` |
+| Invitations | `POST /api/v1/invitations`, `POST /api/v1/invitations/accept` |
+| Artisans | `PATCH /api/v1/artisans/me`, `GET/POST /api/v1/artisans/me/zones`, `PATCH /api/v1/agency/artisans/{id}/approval`, `GET /api/v1/cases/{id}/artisan-candidates` |
+| Logements | `GET/POST /api/v1/housing`, `GET/PUT/DELETE /api/v1/housing/{id}`, `PUT /api/v1/housing/{id}/coordinates` |
+| Dossiers | `GET/POST /api/v1/housing/{id}/cases`, `GET/PUT/DELETE /api/v1/cases/{id}`, `POST /api/v1/cases/{id}/close` |
+| Photos | `GET/POST /api/v1/cases/{id}/photos`, `GET /api/v1/photos/{id}`, `?thumbnail=1` pour la miniature |
+| Analyses | `GET/POST /api/v1/cases/{id}/analyses`, `GET /api/v1/analyses/{id}` |
+| Anomalies | `GET /api/v1/analyses/{id}/anomalies`, `PATCH /api/v1/anomalies/{id}`, `POST /api/v1/anomalies/{id}/decision` |
+| Demandes | `POST /api/v1/cases/{id}/requests`, `GET /api/v1/requests`, `GET /api/v1/requests/{id}` |
+| Boîte artisan | `GET /api/v1/recipients`, `POST /api/v1/recipients/{id}/decision`, `GET /api/v1/recipients/{id}/photos`, `GET /api/v1/recipients/{id}/photos/{photoId}` |
+| Devis | `GET /api/v1/quotes`, `GET /api/v1/quotes/{id}`, `GET/POST /api/v1/recipients/{id}/quotes`, `POST /api/v1/quotes/{id}/decision` |
+| Interventions | `GET /api/v1/interventions`, `GET /api/v1/interventions/{id}`, `POST /api/v1/interventions/{id}/transition` |
+| Historiques | `GET /api/v1/anomalies/{id}/history`, `/requests/{id}/history`, `/quotes/{id}/history`, `/interventions/{id}/history` |
+| Collecte | `POST /api/v1/analyses/{id}/dataset-export` avec `consent: true` |
+
+### Comptes et agences
+
+Une inscription d'agence crée son compte administrateur. Les inscriptions publiques n'acceptent pas de rôle fourni par le client. Les administrateurs invitent des agents ou artisans par email ; les invitations expirent après 24 heures et sont à usage unique. Seul le hash du code est conservé dans l'entité Invitation. Le code est envoyé par email et n'est pas retourné dans la réponse API. Un artisan déjà inscrit doit être connecté avec le compte invité pour rejoindre une autre agence.
+
+Un artisan peut être référencé par plusieurs agences. L'agence qui l'a ajouté reste conservée comme origine, distincte des partenariats. L'agence peut modifier l'agrément de son propre lien, sans toucher à celui d'une autre agence.
+
+### Isolation et protections
+
+L'agence provient du compte connecté, jamais d'un paramètre libre de la requête. Le filtre Doctrine et les voters limitent les ressources de l'agence. Un artisan indépendant n'a pas accès au répertoire immobilier global : ses demandes et pièces sont exposées par un accès spécifique vérifiant son identité de destinataire.
+
+Les entrées JSON et champs inconnus sont contrôlés, les erreurs API n'exposent ni SQL ni trace. Limite globale : 120 requêtes/minute/IP ; connexion : 5 tentatives/minute, avec les protections Symfony associées. CORS est limité à `CORS_ALLOW_ORIGIN`. Les réponses privées ont `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` et un identifiant `X-Request-ID`. Les logs applicatifs ajoutés utilisent route, méthode, statut et identifiant de requête, sans corps, mot de passe ou jeton.
+
+### Dossiers et photos
+
+Un logement conserve plusieurs dossiers historiques mais un seul dossier actif. Une colonne calculée MySQL et un index unique imposent cette règle, y compris si deux créations concurrentes sont tentées. Après clôture, un nouveau dossier peut être créé.
+
+L'upload utilise le champ multipart `file`. JPEG, PNG et WebP sont acceptés jusqu'à 8 Mio et 6 mégapixels. GD décode et réencode en JPEG qualité 85, grand côté limité à 1920 pixels, et crée une miniature de 320 pixels. Cette normalisation retire les métadonnées sources et ne conserve ni animations ni transparence. Les fichiers restent dans `var/storage`, hors du répertoire public, sous des noms aléatoires. Le MIME réel et les dimensions sont contrôlés ; un faux JPEG contenant du texte est refusé.
+
+### Demandes, devis et interventions
+
+Une demande sélectionne des anomalies confirmées de son dossier. Les partenaires agréés et disponibles de l'agence sont prioritaires. À défaut, le serveur propose les cinq artisans indépendants disponibles les plus proches ayant des coordonnées connues. Cinq est une limite technique locale. La disponibilité est déclarée par l'artisan ; aucun calendrier ni géocodage externe n'est supposé. Le classement métier automatique dépend encore de la catégorisation attendue du service IA.
+
+Les réponses `accept`/`refuse` passent par Symfony Workflow. L'acceptation verrouille la demande dans une transaction et attribue un seul artisan ; la contrainte SQL constitue une protection supplémentaire. Le refus de tous les destinataires marque la demande refusée.
+
+L'artisan retenu dépose un devis en devise explicite, avec ses lignes. Quantités, prix unitaires HT et taux de TVA sont des chaînes décimales. Brick Math calcule les montants exactement, arrondis par ligne à deux décimales en HalfUp. L'agence accepte ou refuse ; un devis accepté crée une intervention. Les états des demandes/devis sont `pending`, `accepted`, `refused`.
+
+Les interventions passent de `in_progress` à `completed` par l'artisan (`complete`). L'agence peut demander `review`, donnant `needs_review` ; l'artisan reprend avec `resume`. Chaque transition est historisée avec son auteur, ses états et sa date. Les dates sont enregistrées en UTC pour garder la même référence entre Windows et les workers.
+
+## Asynchrone, notifications et services externes
+
+Une outbox MySQL conserve les tâches dans les transactions métier. Le service `outbox` publie périodiquement les tâches dues, puis le worker les consomme avec Messenger/Redis. Les emails nouvelle demande, devis reçu et devis accepté/refusé sont produits à partir de modèles texte. Les destinataires viennent des comptes métier, pas d'une adresse arbitraire envoyée par le client. Le worker ignore les tâches déjà délivrées. Comme pour tout SMTP, un incident après acceptation distante peut laisser une livraison incertaine ; il n'y a pas de garantie universelle d'exactement un email.
+
+La configuration Windows propose aussi un transport Doctrine local. Pour ce mode, exécuter `php bin/console app:outbox:dispatch` puis `php bin/console messenger:consume async` dans un second terminal. Le mode Docker recommandé utilise Redis et n'exige pas `ext-redis` dans XAMPP.
+
+Les erreurs transitoires sont réessayées trois fois, puis déposées dans `failed`. Commandes de diagnostic :
 
 ```powershell
-php tests/Model/verify-model.php
-php tests/Controller/verify-health.php
-php bin/console lint:container
-php bin/console lint:yaml config compose.yaml compose.override.yaml
-composer validate --no-check-publish
-docker compose config --quiet
+php bin/console messenger:failed:show
+php bin/console messenger:failed:retry
+docker compose --profile async logs --tail=50 worker outbox
 ```
 
-`verify-model.php` vérifie les règles métier, les associations Doctrine et la correspondance du SQL de migration/rollback avec les entités, sans connexion à MySQL.
+Vérifier la cause avant de réessayer une soumission IA incertaine : le service distant devra confirmer son contrat d'idempotence. Le client HTTP ne réessaie pas aveuglément les POST ; les GET de suivi peuvent être réessayés. Une panne brutale entre réception distante et validation locale reste un cas à traiter avec ce contrat.
 
-Le test MySQL exige une base dédiée avec le suffixe `_test`. Avec le Docker local fourni, créer `renovia_test` et y autoriser l'utilisateur `renovia` via un compte administrateur du serveur, puis exécuter :
+Paramètres d'intégration dans `.env.local` ou les secrets du déploiement :
 
-```powershell
-php bin/console doctrine:migrations:migrate --env=test --no-interaction
-php bin/console doctrine:schema:validate --env=test
-php tests/Model/verify-mysql.php
-```
+| Paramètre | Rôle |
+| --- | --- |
+| `AI_BASE_URL`, `AI_ANALYSIS_PATH`, `AI_API_KEY` | Adresse, chemin et clé du service FastAPI |
+| `DATASET_COLLECTOR_URL`, `DATASET_COLLECTOR_KEY` | Collecteur HTTP proposé pour la VM4 ; protocole à confirmer |
+| `MAILER_DSN`, `MAILER_FROM` | Serveur et expéditeur réels ; le développement utilise Mailpit |
 
-`verify-mysql.php` vérifie réellement la persistance, les enums, les décimaux, les partenariats et les contraintes SQL. Ses insertions sont contenues dans une transaction annulée en fin de test. Il ne valide pas encore un endpoint d'acceptation concurrente, qui relève de REN-105.
+Le contrat IA proposé reçoit `analysisId` et `photos` (identifiant, MIME JPEG, base64). Il renvoie soit `status: completed`, `summary`, `modelVersion`, `anomalies` (liste de descriptions), soit une référence `jobId` à suivre. L'API conserve les états `pending`, `running`, `completed`, `failed`, contrôle les résultats et ne recrée pas les anomalies d'une analyse déjà terminée. Le suivi est borné à 60 interrogations, espacées d'au moins cinq secondes. Les erreurs terminales sont signalées sur l'analyse.
 
-Le script `verify-health.php` vérifie le passage par le noyau HTTP Symfony : GET retourne 200 avec un JSON de succès, POST retourne 405. La suite PHPUnit est maintenant installée et exécutable avec `php bin/phpunit` ; PHPStan avec `composer analyse`. `composer test` lance PHPUnit et les deux scripts du modèle, avec MySQL de test disponible et les migrations appliquées.
+Les lots sont limités à 10 photos et 10 Mio de fichiers. L'export VM4 est volontaire et exige un accord explicite dans la requête. Il contient les images normalisées et les corrections, sans coordonnées, noms ou emails de comptes. Il s'agit de pseudonymisation : des photos ou descriptions peuvent encore contenir des informations personnelles. Les règles de conservation et autorisations de réutilisation doivent être validées avec l'équipe responsable de la politique des données. Le collecteur réel et son protocole restent à confirmer ; aucun serveur MongoDB n'est installé par ce backend.
 
-## Résultats des tests réalisés
-
-Vérifications effectuées sur MySQL 26.10.0.1 dans une base locale dédiée `renovia_test` :
-
-- Migration initiale exécutée, rollback exécuté sur la base de test, puis migration réexécutée avec succès.
-- Métadonnées Doctrine valides et schéma réel synchronisé avec les 16 entités / 17 tables métier et de liaison.
-- Persistance et relecture des enums et montants décimaux validées.
-- Référencement du même artisan dans deux agences validé.
-- Second dossier actif pour un logement refusé par MySQL ; nouveau dossier autorisé après clôture du précédent.
-- Seconde acceptation de la même demande refusée par MySQL.
-- Tests métier hors connexion et endpoint de santé réussis ; lint PHP, YAML, conteneur, Composer et Compose vérifiés.
-
-Les données créées par `verify-mysql.php` sont annulées après chaque exécution. Le test vérifie les contraintes d'unicité mais ne simule pas encore deux requêtes HTTP concurrentes. Les décisions des demandes/devis et workflows complets restent à développer et tester dans leurs tickets.
-
-## Suite du lot backend en développement local
-
-Le périmètre est l'ensemble des tickets attribués à Diallo Aramata, pas uniquement REN-99. Le suivi détaillé est dans [SUIVI-BACKEND.md](docs/SUIVI-BACKEND.md). Cette section décrit les ajouts locaux après le commit REN-99 ; elle ne signifie pas que tout le lot Jira est terminé.
-
-### Routes actuellement implémentées
-
-| Méthode | Route | Fonction |
-| --- | --- | --- |
-| GET | `/api/v1/health` | Santé de l'API ; `/api/health` reste compatible |
-| POST | `/api/v1/agencies/register` | Création d'agence et compte administrateur |
-| POST | `/api/v1/artisans/register` | Inscription indépendante d'un artisan |
-| POST | `/api/v1/auth/login` | Connexion email/mot de passe et émission JWT |
-| GET | `/api/v1/me` | Profil du compte authentifié |
-| GET | `/api/v1/users` | Comptes de l'agence, réservé à son administrateur |
-| POST | `/api/v1/users/{id}/deactivate` | Désactivation d'un autre compte de son agence |
-| GET, POST | `/api/v1/housing` | Liste paginée et création des logements |
-| GET, PUT, DELETE | `/api/v1/housing/{id}` | Consultation, remplacement des données et suppression sans cascade |
-| GET, POST | `/api/v1/housing/{id}/cases` | Historique paginé et création d'un dossier |
-| GET, PUT, DELETE | `/api/v1/cases/{id}` | Consultation, remplacement du titre/commentaire et suppression sans cascade |
-| POST | `/api/v1/cases/{id}/close` | Clôture d'un dossier |
-| GET | `/api/v1/doc.json` | Document OpenAPI des routes présentes, authentification requise |
-| POST | `/api/v1/cases/{id}/photos` | Upload multipart privé, champ `file`, agence du dossier obligatoire |
-| GET | `/api/v1/photos/{id}` | Photo privée ; `?thumbnail=1` pour la miniature |
-
-Les suppressions ayant des dépendances sont refusées par les clés étrangères avec HTTP 409, pour conserver les historiques. PUT remplace les champs modifiables ; un champ facultatif omis est remis à NULL. Les listes de logements/dossiers utilisent `?page=1` et une taille fixe de 20.
-
-Les routes protégées exigent `Authorization: Bearer <token>`. Les rôles ne sont jamais acceptés dans les inscriptions publiques. Les mots de passe sont hachés via Symfony ; les profils n'exposent ni hash ni mot de passe. Les JWT expirent après une heure. Les comptes désactivés sont refusés à la connexion et lors de l'utilisation d'un jeton.
-
-Le filtre Doctrine est activé pour les requêtes API authentifiées et son agence provient du compte connecté. Les voters complètent l'isolation. Un artisan indépendant n'a pas d'accès au répertoire immobilier d'une agence ; son futur accès aux seules demandes reçues reste à développer avec REN-105.
-
-Les erreurs API sont rendues en JSON sans trace ni SQL. Les charges JSON sont contrôlées et les champs inconnus refusés ; la limite globale est de 120 requêtes/minute/IP, la connexion est limitée à 5 tentatives/minute. Les logs applicatifs ajoutés contiennent l'identifiant de requête, la route, la méthode et le statut, sans corps, mot de passe ou jeton. L'en-tête `X-Request-ID` permet la corrélation. CORS est limité à l'origine configurée dans `CORS_ALLOW_ORIGIN`.
-
-Pour développer sous XAMPP, `ext-sodium` doit être activée dans le php.ini utilisé par la CLI, en plus de `pdo_mysql` et OpenSSL. Les clés JWT générées dans `config/jwt/` sont ignorées par Git. Sous Windows, `OPENSSL_CONF` aide OpenSSL à trouver son fichier de configuration. En production, utiliser des clés propres au déploiement, `APP_ENV=prod`, `APP_DEBUG=0`, un `APP_SECRET` privé et HTTPS.
-
-La migration `Version20261220000001` ajoute l'état actif des comptes. Après récupération de ces ajouts : appliquer les nouvelles migrations en développement et en test. Tests ajoutés : 19 tests PHPUnit / 80 assertions, comprenant JWT valide/invalide, mot de passe erroné, désactivation, refus de rôle injecté, accès inter-agences, parcours logement/dossier, protections API, clients externes simulés, données de démonstration et upload/lecture miniature. PHPStan niveau 5 passe avec son extension Doctrine.
-
-Les photos acceptées sont JPEG, PNG ou WebP, au maximum 8 Mio et 6 mégapixels. GD décode puis réencode l'image en JPEG (qualité 85, grand côté limité à 1920 pixels) et crée une miniature de 320 pixels. Cette normalisation supprime les métadonnées sources et ne conserve pas les animations ni la transparence. Les fichiers sont stockés sous un nom aléatoire dans `var/storage`, hors du répertoire public. Une fausse image avec une extension JPEG est refusée d'après son contenu. L'extension PHP GD est requise et a été activée dans le XAMPP local ; une sauvegarde du php.ini précédent est conservée dans `var/`.
-
-Les clés JWT et leur phrase de passe locale sont conservées dans des fichiers ignorés par Git (`config/jwt/`, `.env.local`, `.env.test.local`). Le fichier `.env` versionné ne contient pas la phrase de passe générée localement.
-
-### Démonstration et sauvegardes
-
-Les devis sont déposés par l'artisan retenu via `POST /api/v1/recipients/{id}/quotes` avec une devise et des lignes (`description`, `quantity`, `unitPriceExclTax`, `vatRate`, valeurs décimales sous forme de chaînes). Les montants HT et TVA sont calculés exactement avec Brick Math, arrondis par ligne à deux décimales en HalfUp, puis additionnés. L'agence consulte `GET /api/v1/quotes`, le détail `GET /api/v1/quotes/{id}` et décide par `POST /api/v1/quotes/{id}/decision` (`accept`/`refuse`). Un devis accepté crée une intervention ; une demande ne peut pas avoir deux devis acceptés.
-
-`GET /api/v1/interventions` et `GET /api/v1/interventions/{id}` sont limités à l'agence et à l'artisan concerné. L'artisan termine avec `POST /api/v1/interventions/{id}/transition` et `transition=complete`. L'agence peut demander une révision (`review`), puis l'artisan reprend (`resume`) et termine à nouveau. Les états sont `in_progress`, `needs_review`, `completed`. L'historique est disponible sur `GET /api/v1/requests/{id}/history`, `/quotes/{id}/history` et `/interventions/{id}/history` avec les mêmes restrictions d'accès.
-
-Les demandes sont créées avec `POST /api/v1/cases/{id}/requests` (`description`, `anomalyIds`, éventuellement `artisanIds`). Les anomalies doivent être confirmées dans ce dossier. Le serveur propose d'abord les partenaires agréés et disponibles de l'agence ; sinon les cinq artisans indépendants disponibles les plus proches avec coordonnées connues. Le nombre cinq est une limite technique locale, à ajuster selon les essais. Aucun géocodage externe n'est supposé : renseigner les coordonnées via `PUT /api/v1/housing/{id}/coordinates` et `PATCH /api/v1/artisans/me` (nom, métier, disponibilité et coordonnées).
-
-Les agents consultent `GET /api/v1/requests` ; les artisans leur boîte `GET /api/v1/recipients`. Seul l'artisan destinataire peut répondre par `POST /api/v1/recipients/{id}/decision` (`accept`/`refuse`). Le verrou de demande, les transitions et la contrainte SQL empêchent une seconde attribution. Le refus de tous les destinataires marque la demande refusée. L'accès artisan à un dossier de demande est explicitement limité aux demandes reçues ; il n'ouvre pas le répertoire immobilier global.
-
-Les anomalies générées par l'IA sont consultables via `GET /api/v1/analyses/{id}/anomalies`, modifiables via `PATCH /api/v1/anomalies/{id}` (`description`) et décidées via `POST /api/v1/anomalies/{id}/decision` (`decision`: `accept` ou `refuse`). Chaque décision passe par Symfony Workflow et conserve son auteur, l'état initial, l'état final et sa date. `GET /api/v1/anomalies/{id}/history` expose cet historique dans la même agence. Une décision déjà finale ne peut pas être remplacée par une seconde décision ; le serveur retourne 409.
-
-Les administrateurs peuvent créer une invitation avec `POST /api/v1/invitations` (`email`, `role` parmi `ROLE_AGENT` et `ROLE_ARTISAN`). Le code reçu par email est accepté avec `POST /api/v1/invitations/accept` (`token`, `password` pour un nouveau compte). Il expire après 24 heures et ne peut être utilisé qu'une fois ; seul son hash est conservé en base. Un artisan déjà inscrit doit être connecté avec le compte invité pour rejoindre une autre agence. Le code n'est jamais retourné dans la réponse API. Le SMTP doit être configuré pour que l'invitation soit effectivement reçue.
+## Données de démonstration et sauvegardes
 
 ```powershell
 php bin/console app:demo-data --password="Mot-de-passe-demo-123!"
 php bin/console app:database:backup
 ```
 
-Le jeu démo est interdit en production, n'efface rien et ne duplique pas les comptes s'il est déjà chargé. Il crée les comptes `admin-demo@renovia.test`, `admin-b-demo@renovia.test`, `agent-demo@renovia.test`, `artisan-demo@renovia.test` avec le mot de passe explicitement fourni. Ce sont des comptes de démonstration locaux, jamais des comptes de production.
+Le jeu démo est interdit en production, n'efface rien et ne duplique pas les comptes déjà chargés. Comptes : `admin-demo@renovia.test`, `admin-b-demo@renovia.test`, `agent-demo@renovia.test`, `artisan-demo@renovia.test`, avec le mot de passe explicitement fourni. Il contient deux agences, un artisan partenaire des deux, un logement et un dossier.
 
-La sauvegarde utilise le service MySQL du Compose et écrit un fichier dans `var/backups/`, ignoré par Git. Une restauration réelle dans `renovia_restore_test` a été testée : schéma Doctrine synchronisé et tests de persistance réussis. Une sauvegarde contient potentiellement des données personnelles : la conserver dans un emplacement protégé et ne jamais la pousser sur GitHub.
+Les sauvegardes SQL sont écrites dans `var/backups`, ignoré par Git. Une restauration réelle dans une base de test séparée a été vérifiée. Sauvegarder séparément `var/storage` pour conserver les fichiers photo associés aux références SQL. Les sauvegardes peuvent contenir des données personnelles et ne doivent pas être publiées.
 
-Les clients externes FastAPI et collecte VM4 sont configurables via `AI_BASE_URL`, `AI_ANALYSIS_PATH`, `AI_API_KEY`, `DATASET_COLLECTOR_URL`, `DATASET_COLLECTOR_KEY` dans `.env.local`. Ces paramètres sont volontairement vides tant que les contrats ne sont pas fournis. Le client FastAPI borne les délais, interdit les redirections, propose une clé d'API et un identifiant d'opération ; seul le GET de suivi est réessayé automatiquement. Les formats HTTP testés sont des propositions d'adaptation et doivent être validés avec les équipes avant tout branchement réel. Aucun service externe réel n'a été validé.
+## Tests
 
-La [planification relative REN-9 et REN-10](docs/REN-9-REN-10-planification.md) est une proposition à relire en équipe ; ses estimations ne sont pas des dates de livraison validées.
+Avec le Compose local, créer une base isolée et y autoriser le compte de développement :
 
-## Méthode Git
+```powershell
+$sql = 'CREATE DATABASE IF NOT EXISTS renovia_test; GRANT ALL PRIVILEGES ON renovia_test.* TO ''renovia''@''%'';'
+$sql | docker compose exec -T -e MYSQL_PWD=local-root-change-me database mysql -uroot
+php bin/console doctrine:migrations:migrate --env=test --no-interaction
+composer test
+composer analyse
+php bin/console doctrine:schema:validate --env=test
+php bin/console lint:container
+php bin/console lint:yaml config compose.yaml compose.override.yaml
+```
 
-Branche de travail : `feature/REN-99-modele-donnees`. La Pull Request doit viser `develop`. Le socle initial REN-40 est inclus dans cette branche tant que sa PR n'est pas intégrée à `develop` ; contrôler le diff avant la revue. Aucun merge automatique.
+Les vrais identifiants d'un autre environnement restent dans ses fichiers locaux. Les tests de données exigent une base suffixée `_test` et annulent leurs fixtures. Les clés JWT doivent avoir été générées pour les tests d'authentification.
+
+Vérifications réalisées : 26 tests PHPUnit / 137 assertions ; scripts du modèle et de persistance ; PHPStan niveau 5 sans erreurs ; audit Composer sans avis ; huit migrations appliquées depuis une base vide, retour arrière complet puis réinstallation et synchronisation réussis. Une sonde Redis a réellement été consommée par le worker Docker et un email asynchrone a été capturé par Mailpit local. Les services IA et VM4 sont testés avec des simulations, pas avec les services réels de l'équipe. Les contraintes d'attribution sont testées, mais la suite ne simule pas encore deux requêtes HTTP simultanées.
+
+## Travail d'équipe
+
+La [planification REN-9/REN-10](docs/REN-9-REN-10-planification.md) utilise des durées estimées et des semaines relatives, pas des dates officielles. La mise en commun des branches et leur fusion dans `develop` nécessitent la revue de l'équipe. Aucun merge automatique n'a été effectué.

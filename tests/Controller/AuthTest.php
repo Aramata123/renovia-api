@@ -38,6 +38,9 @@ final class AuthTest extends WebTestCase
 
             $client->request('GET', '/api/v1/me', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$body['token'].'invalid']);
             self::assertResponseStatusCodeSame(401);
+            $expired = static::getContainer()->get(\Lexik\Bundle\JWTAuthenticationBundle\Encoder\JWTEncoderInterface::class)->encode(['username' => $email, 'roles' => ['ROLE_AGENT'], 'iat' => time() - 120, 'exp' => time() - 60]);
+            $client->request('GET', '/api/v1/me', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$expired]);
+            self::assertResponseStatusCodeSame(401);
             $client->jsonRequest('POST', '/api/v1/auth/login', ['email' => $email, 'password' => 'Wrong-password']);
             self::assertResponseStatusCodeSame(401);
         } finally {

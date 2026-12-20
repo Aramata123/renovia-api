@@ -1,30 +1,32 @@
 # Suivi du lot Diallo Aramata
 
-Périmètre relu dans Jira : REN-9, REN-10 et REN-95 à REN-114. Les autres lots frontend, IA et entrepôt appartiennent aux autres membres. L'objectif demandé est désormais de réaliser l'ensemble de ce lot, en conservant une progression et une validation par ticket.
+Périmètre du tableau Jira 100 : REN-9, REN-10 et REN-95 à REN-114. Ce suivi décrit le code livré et ses vérifications ; il ne modifie pas les statuts Jira et ne remplace pas la recette de l'équipe. Les lots frontend, IA et entrepôt restent à leurs responsables.
 
-| Ticket | Livrable attendu | État vérifié |
+| Ticket | Implémentation et vérification | Validation externe restante |
 | --- | --- | --- |
-| REN-9 | Gantt | Proposition relative préparée dans REN-9-REN-10-planification.md ; estimations à valider avec l'équipe |
-| REN-10 | PERT | Réseau de dépendances préparé ; pas de chemin critique officiel sans durées validées |
-| REN-95 | Symfony, environnements, version API | Socle v1 et compatibilité health, erreurs JSON testés ; non publiés |
-| REN-96 | JWT, rôles, voters | Connexion JWT, profil, compte actif, voters implémentés ; tests JWT valide/invalide et désactivation réussis ; non publiés |
-| REN-97 | Isolation multi-agences | Filtre serveur et voters présents ; isolation logement testée ; accès artisan aux demandes à compléter avec REN-105 |
-| REN-98 | Validation, rate limiting, logs, CORS | Contrôles JSON/champs, limites API/login, logs et CORS implémentés ; HTTP 429/Retry-After, type de contenu et en-têtes testés ; revue de sécurité transversale à poursuivre |
-| REN-99 | Modèle MySQL et migrations | Implémenté et testé sur MySQL, commit af2f755 publié |
-| REN-100 | Fixtures, index, sauvegardes | Jeu démo idempotent testé, index d'unicité et clés étrangères présents ; sauvegarde réelle créée et restauration testée avec synchronisation Doctrine et tests de persistance |
-| REN-101 | Agences, utilisateurs, invitations | Inscription agence/artisan, comptes, invitations expirantes à usage unique, création d'agents et rattachement d'artisans implémentés ; acceptation et rejet du réemploi testés ; livraison réelle des emails dépend du SMTP |
-| REN-102 | Logements et dossiers | Endpoints CRUD et clôture présents ; parcours création/modification/historique/isolation testé ; couverture des suppressions à compléter |
-| REN-103 | Photos, stockage, miniatures | Upload privé et lecture protégée, contrôle MIME/taille/pixels, normalisation JPEG et miniature ; parcours HTTP et rejet de faux JPEG testés ; liste des photos par dossier et métadonnées de pièces à compléter |
-| REN-104 | Gestion des anomalies | Liste, modification et décisions acceptation/refus implémentées ; décisions finales protégées, historique consultable ; parcours HTTP testé |
-| REN-105 | Demandes et artisans | Sélection partenaires puis indépendants disponibles proches, profil/coordonnées, demandes et boîte artisan, décisions avec verrou et attribution unique ; test HTTP autorisations et seconde acceptation refusée |
-| REN-106 | Devis | Dépôt, consultation, calcul décimal, acceptation/refus et génération d'intervention ; parcours HTTP et restrictions testés |
-| REN-107 | Interventions | Liste, détail, clôture, demande de révision et reprise ; parcours complet testé |
-| REN-108 | Workflows et historique | Machines Symfony pour anomalies/demandes/devis/interventions, transitions verrouillées et historique par ressource ; tests de transitions et droits |
-| REN-109 | Messenger et worker | À développer |
-| REN-110 | Client FastAPI | Client configurable et tests simulés présents (clé, délais, GET avec retries, POST sans retry aveugle) ; contrat réel et service non fournis |
-| REN-111 | Résultats IA et statut | À développer |
-| REN-112 | Export images et corrections MongoDB | Adaptateur HTTP de collecte proposé et testé avec simulation ; protocole VM4, transfert des images et pipeline réel à compléter après contrat |
-| REN-113 | Emails asynchrones | À développer |
-| REN-114 | OpenAPI, PHPUnit, analyse statique | PHPUnit : 19 tests / 80 assertions réussis ; PHPStan niveau 5 sans erreurs ; export OpenAPI opérationnel, schémas détaillés à compléter au fil des endpoints |
+| REN-9 | Gantt relatif proposé dans REN-9-REN-10-planification.md | Dates et estimations à valider en équipe |
+| REN-10 | Réseau de dépendances PERT préparé | Pas de chemin critique officiel sans durées validées |
+| REN-95 | Symfony, environnements, API v1, compatibilité health et erreurs JSON ; tests HTTP | Revue de déploiement |
+| REN-96 | JWT, rôles, voters et comptes actifs ; tests jetons invalides/expirés, mot de passe erroné et désactivation | Clés et domaine de production |
+| REN-97 | Filtre d'agence, accès limité des artisans à leurs demandes ; tests d'accès croisés | Revue des droits avec l'équipe |
+| REN-98 | Validation JSON/champs, limites de débit, logs de métadonnées, CORS et en-têtes ; tests 429/Retry-After et MIME | Configuration d'origine/proxy du déploiement |
+| REN-99 | Modèle relationnel et migrations ; installation depuis zéro, rollback complet et réinstallation MySQL vérifiés | Relecture du modèle avec l'équipe |
+| REN-100 | Jeu démo idempotent, index et sauvegarde ; restauration réelle validée | Politique de sauvegarde/conservation du déploiement |
+| REN-101 | Inscription agence/artisan, comptes, désactivation, invitations expirantes à usage unique et rattachement multi-agences ; acceptation/réemploi testés | SMTP d'équipe ; invitations actuelles capturables dans Mailpit local |
+| REN-102 | CRUD logements/dossiers, historique et clôture ; parcours HTTP testé | Recette frontend |
+| REN-103 | Upload privé, MIME/taille/pixels, JPEG/miniatures, listes et accès contextualisé artisan ; tests d'image et parcours HTTP | Validation de l'organisation par pièces avec le frontend |
+| REN-104 | Liste/modification/confirmation/refus des anomalies ; états finaux protégés et historique ; test HTTP | Contrat des anomalies du service IA |
+| REN-105 | Priorité partenaires agréés disponibles, repli indépendant par distance, profils/coordonnées/zones, demandes et boîte artisan ; attribution verrouillée ; tests d'autorisation et d'ordre de sélection | Catégorisation métier IA pour le matching métier automatique ; limites techniques à ajuster aux essais |
+| REN-106 | Dépôt, consultation et décisions des devis, calcul décimal et intervention à l'acceptation ; test du parcours et droits | Recette métier des montants et de l'arrondi par ligne |
+| REN-107 | Liste/détail, clôture, révision et reprise des interventions ; parcours complet testé | Recette frontend |
+| REN-108 | Symfony Workflow pour anomalies/demandes/devis/interventions, transitions verrouillées, historique de ressource | Revue du workflow avec l'équipe |
+| REN-109 | Worker Docker PHP/Redis, outbox, retries/file des erreurs et transport Doctrine local ; message Redis réellement consommé | Configuration et supervision de production |
+| REN-110 | Client configurable, clé, délais, GET avec retries et POST sans retry aveugle ; tests simulés | Adresse, chemin, en-têtes et contrat d'idempotence FastAPI réels |
+| REN-111 | Analyse asynchrone, états/référence distante, suivi borné, synthèse/version et anomalies ; tests résultat valide/invalide et non-duplication | Test avec les vrais résultats IA |
+| REN-112 | Export volontaire de photos normalisées et corrections vers un collecteur configurable ; client testé avec simulation | Protocole HTTP proposé à confirmer, VM4 et règles de réutilisation/conservation |
+| REN-113 | Modèles texte, outbox transactionnelle et notifications demande/devis ; test de non-réémission et email réellement capturé dans Mailpit | SMTP et expéditeur réels de l'équipe |
+| REN-114 | Swagger/OpenAPI, schémas de requête, PHPUnit et PHPStan ; 26 tests / 137 assertions, audit Composer sans avis | Recette des intégrations externes |
 
-Les détails de sélection des artisans, l'origine des profils, le dossier actif unique et les statuts confirmés sont décrits dans `REN-99-modele-donnees.md`. Aucun ticket ne doit être déclaré terminé uniquement parce que son entité existe. Les intégrations externes doivent être testées avec des doublures puis avec les services réels ; les doublures ne constituent pas une intégration réelle réussie.
+Les simulations ne prouvent pas l'interopérabilité avec les services des collègues. Les connecteurs non configurés retournent 503 pour les demandes d'analyse/export. Aucun serveur FastAPI, MongoDB ni frontend n'a été développé à la place des autres membres.
+
+Les branches sont dépendantes : chaque étape repose sur les précédentes, sans fusion dans develop. Les messages de commit indiquent les tickets couverts. Le socle initial REN-40 reste inclus tant que sa PR n'est pas intégrée. La branche de regroupement et la PR globale servent à la revue du lot complet.

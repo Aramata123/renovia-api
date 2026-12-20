@@ -112,6 +112,9 @@ try {
     $initialSchema->getTable('app_user')->dropColumn('active');
     if ($initialSchema->hasTable('invitation')) { $initialSchema->dropTable('invitation'); }
     if ($initialSchema->hasTable('workflow_history')) { $initialSchema->dropTable('workflow_history'); }
+    if ($initialSchema->hasTable('outbox_job')) { $initialSchema->dropTable('outbox_job'); }
+    $initialSchema->getTable('analysis')->dropColumn('remote_job_id');
+    $initialSchema->getTable('analysis')->dropColumn('last_error');
     $initialSchema->getTable('anomaly')->dropColumn('validation_status');
     foreach (['housing', 'artisan'] as $table) {
         $initialSchema->getTable($table)->dropColumn('latitude');

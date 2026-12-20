@@ -7,7 +7,7 @@ namespace App\Controller;
 use App\Entity\{Anomaly, HousingCase, RepairRequest, RequestRecipient, User};
 use App\Http\ApiInput;
 use App\Security\BusinessAccess;
-use App\Service\{ArtisanSelection, RequestDecision};
+use App\Service\{ArtisanSelection, RequestDecision, NotificationService};
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{JsonResponse, Request};
@@ -19,7 +19,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class RepairRequestController extends AbstractController
 {
     #[Route('/api/v1/cases/{id}/requests', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function create(int $id, Request $request, #[CurrentUser] User $user, ApiInput $input, EntityManagerInterface $em, ArtisanSelection $selection): JsonResponse
+    public function create(int $id, Request $request, #[CurrentUser] User $user, ApiInput $input, EntityManagerInterface $em, ArtisanSelection $selection, NotificationService $notifications): JsonResponse
     {
         $case = $em->find(HousingCase::class, $id) ?? throw $this->createNotFoundException();
         $this->denyAccessUnlessGranted('AGENCY_EDIT', $case);
@@ -35,9 +35,13 @@ final class RepairRequestController extends AbstractController
         $chosen = $data['artisanIds'] ?? array_map(static fn ($a) => $a->getId(), $candidates);
         $allowedIds = array_map(static fn ($a) => $a->getId(), $candidates);
         if ($chosen === [] || array_diff($chosen, $allowedIds) !== []) { throw new UnprocessableEntityHttpException('Aucun artisan disponible ou sélection incompatible avec la priorité aux partenaires.'); }
-        $em->wrapInTransaction(function () use ($em, $repair, $candidates, $chosen): void {
+        $em->wrapInTransaction(function () use ($em, $repair, $candidates, $chosen, $notifications): void {
             $em->persist($repair);
-            foreach ($candidates as $artisan) { if (in_array($artisan->getId(), $chosen, true)) { $em->persist(new RequestRecipient($repair, $artisan)); } }
+            $em->flush();
+            foreach ($candidates as $artisan) { if (in_array($artisan->getId(), $chosen, true)) {
+                $em->persist(new RequestRecipient($repair, $artisan));
+                $notifications->queue('new_request', $artisan->getUser(), ['reference' => $repair->getId()]);
+            } }
         });
         return $this->json($this->view($repair), 201);
     }

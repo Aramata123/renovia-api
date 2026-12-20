@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\{Artisan, Housing, User};
+use App\Entity\{AgencyArtisan, Artisan, Housing, HousingCase, InterventionZone, User};
 use App\Http\ApiInput;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -15,6 +15,38 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final class ArtisanController extends AbstractController
 {
+    #[Route('/api/v1/cases/{id}/artisan-candidates', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function candidates(int $id, EntityManagerInterface $em, \App\Service\ArtisanSelection $selection): JsonResponse
+    {
+        $case = $em->find(HousingCase::class, $id) ?? throw $this->createNotFoundException(); $this->denyAccessUnlessGranted('AGENCY_VIEW', $case);
+        return $this->json(['items' => array_map(static fn (Artisan $a) => ['id' => $a->getId(), 'name' => $a->getName(), 'trade' => $a->getTrade(), 'available' => $a->getAvailable()], $selection->select($case->getHousing()))]);
+    }
+
+    #[Route('/api/v1/agency/artisans/{id}/approval', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function approval(int $id, Request $request, #[CurrentUser] User $user, ApiInput $input, EntityManagerInterface $em): JsonResponse
+    {
+        $agency = $user->getAgency() ?? throw $this->createAccessDeniedException(); $this->denyAccessUnlessGranted('USER_MANAGE', $agency);
+        $link = $em->getRepository(AgencyArtisan::class)->findOneBy(['agency' => $agency, 'artisan' => $id]) ?? throw $this->createNotFoundException();
+        $data = $input->read($request, ['approved' => new Assert\Type('bool')]); $link->setApproved($data['approved']); $em->flush();
+        return $this->json(['artisanId' => $id, 'approved' => $link->getApproved()]);
+    }
+
+    #[Route('/api/v1/artisans/me/zones', methods: ['POST'])]
+    public function addZone(Request $request, #[CurrentUser] User $user, ApiInput $input, EntityManagerInterface $em): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_ARTISAN'); $artisan = $em->getRepository(Artisan::class)->findOneBy(['user' => $user]) ?? throw $this->createNotFoundException();
+        $data = $input->read($request, ['label' => [new Assert\NotBlank(), new Assert\Type('string'), new Assert\Length(max: 255)], 'city' => [new Assert\NotBlank(), new Assert\Type('string'), new Assert\Length(max: 150)], 'postalCode' => [new Assert\NotBlank(), new Assert\Type('string'), new Assert\Length(max: 20)], 'region' => [new Assert\NotBlank(), new Assert\Type('string'), new Assert\Length(max: 150)]]);
+        $zone = new InterventionZone($artisan, $data['label'], $data['city'], $data['postalCode'], $data['region']); $em->persist($zone); $em->flush();
+        return $this->json(['id' => $zone->getId(), 'label' => $zone->getLabel(), 'city' => $zone->getCity(), 'postalCode' => $zone->getPostalCode(), 'region' => $zone->getRegion()], 201);
+    }
+
+    #[Route('/api/v1/artisans/me/zones', methods: ['GET'])]
+    public function zones(#[CurrentUser] User $user, EntityManagerInterface $em): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_ARTISAN'); $artisan = $em->getRepository(Artisan::class)->findOneBy(['user' => $user]) ?? throw $this->createNotFoundException();
+        return $this->json(['items' => array_map(static fn (InterventionZone $z) => ['id' => $z->getId(), 'label' => $z->getLabel(), 'city' => $z->getCity(), 'postalCode' => $z->getPostalCode(), 'region' => $z->getRegion()], $em->getRepository(InterventionZone::class)->findBy(['artisan' => $artisan], ['id' => 'ASC'], 100))]);
+    }
+
     #[Route('/api/v1/artisans/me', methods: ['PATCH'])]
     public function profile(Request $request, #[CurrentUser] User $user, ApiInput $input, EntityManagerInterface $em): JsonResponse
     {

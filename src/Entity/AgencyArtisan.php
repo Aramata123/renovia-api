@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'uniq_agency_artisan', columns: ['agency_id', 'artisan_id'])]
 class AgencyArtisan
 {
+    public function setApproved(bool $approved): void { $this->approved = $approved; }
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
