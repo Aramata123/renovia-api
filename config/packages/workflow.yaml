@@ -1,0 +1,27 @@
+framework:
+    workflows:
+        decision:
+            type: state_machine
+            marking_store:
+                type: method
+                property: workflowState
+            supports:
+                - App\Entity\Anomaly
+                - App\Entity\RepairRequest
+                - App\Entity\RequestRecipient
+                - App\Entity\Quote
+            initial_marking: pending
+            places: [pending, accepted, refused]
+            transitions:
+                accept: { from: pending, to: accepted }
+                refuse: { from: pending, to: refused }
+        intervention:
+            type: state_machine
+            marking_store: { type: method, property: workflowState }
+            supports: [App\Entity\Intervention]
+            initial_marking: in_progress
+            places: [in_progress, needs_review, completed]
+            transitions:
+                complete: { from: in_progress, to: completed }
+                review: { from: completed, to: needs_review }
+                resume: { from: needs_review, to: in_progress }

@@ -1,0 +1,55 @@
+services:
+  database:
+    # Optional local server; never use these example credentials in production.
+    image: mysql:26.10.0.1
+    environment:
+      MYSQL_DATABASE: renovia
+      MYSQL_USER: renovia
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-only-change-me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-change-me}
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u renovia renovia -e 'SELECT 1'"]
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    profiles: [async]
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    profiles: [async]
+    restart: unless-stopped
+    command: [sh, -c, 'export MESSENGER_TRANSPORT_DSN="redis://redis:6379/messages?consumer=$$HOSTNAME"; exec php bin/console messenger:consume async --time-limit=3600 --memory-limit=128M']
+    working_dir: /app
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: mysql://renovia:local-only-change-me@database:3306/renovia?serverVersion=26.10.0.1&charset=utf8mb4
+      MESSENGER_TRANSPORT_DSN: redis://redis:6379/messages
+      REDIS_TRANSPORT_DSN: redis://redis:6379/messages
+      MAILER_DSN: smtp://mailer:1025
+    volumes:
+      - .:/app
+      - worker_cache:/app/var/cache
+    depends_on:
+      database: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  outbox:
+    extends: {service: worker}
+    command: [sh, -c, 'while true; do php bin/console app:outbox:dispatch; sleep 5; done']
+
+volumes:
+  mysql_data:
+  worker_cache:
+  redis_data:
