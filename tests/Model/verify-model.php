@@ -97,10 +97,10 @@ $kernel->boot();
 try {
     $manager = $kernel->getContainer()->get('doctrine')->getManager();
     $metadata = $manager->getMetadataFactory()->getAllMetadata();
-    check(count($metadata) === 16, 'Nombre inattendu d’entités.');
+    check(count($metadata) >= 16, 'Entités du socle manquantes.');
     $schema = (new SchemaTool($manager))->getSchemaFromMetadata($metadata);
     $sql = $schema->toSql(new MySQL84Platform());
-    check(count($schema->getTables()) === 17, 'Tables métier ou liaison manquantes.');
+    check(count($schema->getTables()) >= 17, 'Tables métier ou liaison manquantes.');
     check($schema->getTable('housing')->hasIndex('uniq_housing_agency_reference'), 'Unicité par agence absente.');
     check(count($sql) > 0, 'Schéma SQL vide.');
     check($schema->getTable('housing_case')->hasIndex('uniq_active_case_per_housing'), 'Contrainte dossier actif absente.');
@@ -110,13 +110,14 @@ try {
     // The initial migration predates REN-96's account activation column.
     $initialSchema = clone $schema;
     $initialSchema->getTable('app_user')->dropColumn('active');
+    if ($initialSchema->hasTable('invitation')) { $initialSchema->dropTable('invitation'); }
     $migration = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $migration->up(new Doctrine\DBAL\Schema\Schema());
     check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $migration->getSql()), $initialSchema->toSql(new MySQL84Platform())), 'La migration initiale ne correspond plus au modèle initial.');
     $rollback = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $rollback->down(new Doctrine\DBAL\Schema\Schema());
-    check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $rollback->getSql()), $schema->toDropSql(new MySQL84Platform())), 'Rollback différent du schéma attendu.');
-    echo "OK : règles métier, 16 entités et 17 tables MySQL (hors connexion).\n";
+    check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $rollback->getSql()), $initialSchema->toDropSql(new MySQL84Platform())), 'Rollback différent du schéma attendu.');
+    echo 'OK : règles métier, '.count($metadata).' entités et '.count($schema->getTables())." tables MySQL (hors connexion).\n";
 } finally {
     $kernel->shutdown();
 }

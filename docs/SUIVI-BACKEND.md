@@ -12,7 +12,7 @@ Périmètre relu dans Jira : REN-9, REN-10 et REN-95 à REN-114. Les autres lots
 | REN-98 | Validation, rate limiting, logs, CORS | Contrôles JSON/champs, limites API/login, logs et CORS implémentés ; HTTP 429/Retry-After, type de contenu et en-têtes testés ; revue de sécurité transversale à poursuivre |
 | REN-99 | Modèle MySQL et migrations | Implémenté et testé sur MySQL, commit af2f755 publié |
 | REN-100 | Fixtures, index, sauvegardes | Jeu démo idempotent testé, index d'unicité et clés étrangères présents ; sauvegarde réelle créée et restauration testée avec synchronisation Doctrine et tests de persistance |
-| REN-101 | Agences, utilisateurs, invitations | Inscription agence/artisan, liste et désactivation utilisateurs implémentées ; invitations et création d'agents restent à faire |
+| REN-101 | Agences, utilisateurs, invitations | Inscription agence/artisan, comptes, invitations expirantes à usage unique, création d'agents et rattachement d'artisans implémentés ; acceptation et rejet du réemploi testés ; livraison réelle des emails dépend du SMTP |
 | REN-102 | Logements et dossiers | Endpoints CRUD et clôture présents ; parcours création/modification/historique/isolation testé ; couverture des suppressions à compléter |
 | REN-103 | Photos, stockage, miniatures | Upload privé et lecture protégée, contrôle MIME/taille/pixels, normalisation JPEG et miniature ; parcours HTTP et rejet de faux JPEG testés ; liste des photos par dossier et métadonnées de pièces à compléter |
 | REN-104 | Gestion des anomalies | À développer |
