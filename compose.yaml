@@ -1,0 +1,19 @@
+services:
+  database:
+    # Optional local server; never use these example credentials in production.
+    image: mysql:26.10.0.1
+    environment:
+      MYSQL_DATABASE: renovia
+      MYSQL_USER: renovia
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-only-change-me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-change-me}
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u renovia renovia -e 'SELECT 1'"]
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:

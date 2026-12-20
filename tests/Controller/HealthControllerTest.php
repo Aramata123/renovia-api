@@ -9,7 +9,7 @@ final class HealthControllerTest extends WebTestCase
     public function testIndex(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/health');
+        $client->request('GET', '/api/health');
 
         self::assertResponseIsSuccessful();
     }
