@@ -17,9 +17,9 @@ Périmètre relu dans Jira : REN-9, REN-10 et REN-95 à REN-114. Les autres lots
 | REN-103 | Photos, stockage, miniatures | Upload privé et lecture protégée, contrôle MIME/taille/pixels, normalisation JPEG et miniature ; parcours HTTP et rejet de faux JPEG testés ; liste des photos par dossier et métadonnées de pièces à compléter |
 | REN-104 | Gestion des anomalies | Liste, modification et décisions acceptation/refus implémentées ; décisions finales protégées, historique consultable ; parcours HTTP testé |
 | REN-105 | Demandes et artisans | Sélection partenaires puis indépendants disponibles proches, profil/coordonnées, demandes et boîte artisan, décisions avec verrou et attribution unique ; test HTTP autorisations et seconde acceptation refusée |
-| REN-106 | Devis | À développer |
-| REN-107 | Interventions | À développer |
-| REN-108 | Workflows et historique | À développer |
+| REN-106 | Devis | Dépôt, consultation, calcul décimal, acceptation/refus et génération d'intervention ; parcours HTTP et restrictions testés |
+| REN-107 | Interventions | Liste, détail, clôture, demande de révision et reprise ; parcours complet testé |
+| REN-108 | Workflows et historique | Machines Symfony pour anomalies/demandes/devis/interventions, transitions verrouillées et historique par ressource ; tests de transitions et droits |
 | REN-109 | Messenger et worker | À développer |
 | REN-110 | Client FastAPI | Client configurable et tests simulés présents (clé, délais, GET avec retries, POST sans retry aveugle) ; contrat réel et service non fournis |
 | REN-111 | Résultats IA et statut | À développer |
