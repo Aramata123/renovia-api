@@ -1,2 +1,14 @@
 framework:
-    workflows: null
+    workflows:
+        decision:
+            type: state_machine
+            marking_store:
+                type: method
+                property: workflowState
+            supports:
+                - App\Entity\Anomaly
+            initial_marking: pending
+            places: [pending, accepted, refused]
+            transitions:
+                accept: { from: pending, to: accepted }
+                refuse: { from: pending, to: refused }

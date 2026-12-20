@@ -20,7 +20,7 @@ final class InvitationController extends AbstractController
     {
         $agency = $user->getAgency() ?? throw $this->createAccessDeniedException();
         $this->denyAccessUnlessGranted('USER_MANAGE', $agency);
-        $data = $input->read($request, ['email' => [new Assert\NotBlank(), new Assert\Email(), new Assert\Length(max: 180)], 'role' => new Assert\Choice(['ROLE_AGENT', 'ROLE_ARTISAN'])]);
+        $data = $input->read($request, ['email' => [new Assert\NotBlank(), new Assert\Email(), new Assert\Length(max: 180)], 'role' => new Assert\Choice(choices: ['ROLE_AGENT', 'ROLE_ARTISAN'])]);
         $invitation = $service->invite($agency, $data['email'], $data['role']);
         return $this->json(['id' => $invitation->getId(), 'expiresAt' => $invitation->getExpiresAt()->format(DATE_ATOM)], 201);
     }

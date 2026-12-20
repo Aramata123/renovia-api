@@ -124,6 +124,8 @@ Les clés JWT et leur phrase de passe locale sont conservées dans des fichiers 
 
 ### Démonstration et sauvegardes
 
+Les anomalies générées par l'IA sont consultables via `GET /api/v1/analyses/{id}/anomalies`, modifiables via `PATCH /api/v1/anomalies/{id}` (`description`) et décidées via `POST /api/v1/anomalies/{id}/decision` (`decision`: `accept` ou `refuse`). Chaque décision passe par Symfony Workflow et conserve son auteur, l'état initial, l'état final et sa date. `GET /api/v1/anomalies/{id}/history` expose cet historique dans la même agence. Une décision déjà finale ne peut pas être remplacée par une seconde décision ; le serveur retourne 409.
+
 Les administrateurs peuvent créer une invitation avec `POST /api/v1/invitations` (`email`, `role` parmi `ROLE_AGENT` et `ROLE_ARTISAN`). Le code reçu par email est accepté avec `POST /api/v1/invitations/accept` (`token`, `password` pour un nouveau compte). Il expire après 24 heures et ne peut être utilisé qu'une fois ; seul son hash est conservé en base. Un artisan déjà inscrit doit être connecté avec le compte invité pour rejoindre une autre agence. Le code n'est jamais retourné dans la réponse API. Le SMTP doit être configuré pour que l'invitation soit effectivement reçue.
 
 ```powershell

@@ -111,6 +111,8 @@ try {
     $initialSchema = clone $schema;
     $initialSchema->getTable('app_user')->dropColumn('active');
     if ($initialSchema->hasTable('invitation')) { $initialSchema->dropTable('invitation'); }
+    if ($initialSchema->hasTable('workflow_history')) { $initialSchema->dropTable('workflow_history'); }
+    $initialSchema->getTable('anomaly')->dropColumn('validation_status');
     $migration = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $migration->up(new Doctrine\DBAL\Schema\Schema());
     check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $migration->getSql()), $initialSchema->toSql(new MySQL84Platform())), 'La migration initiale ne correspond plus au modèle initial.');

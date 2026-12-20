@@ -18,6 +18,7 @@ final class AgencyFilter extends SQLFilter
         $recipients = "SELECT rr.id FROM request_recipient rr WHERE rr.request_id IN ($requests)";
         $quotes = "SELECT q.id FROM repair_quote q WHERE q.recipient_id IN ($recipients)";
         $leaf = match ($targetEntity->getName()) {
+            \App\Entity\WorkflowHistory::class => "$targetTableAlias.agency_id = $agency",
             \App\Entity\Agency::class => "$targetTableAlias.id = $agency",
             \App\Entity\AgencyArtisan::class => "$targetTableAlias.agency_id = $agency",
             \App\Entity\Anomaly::class => "$targetTableAlias.analysis_id IN (SELECT a.id FROM analysis a WHERE a.housing_case_id IN ($cases))",
