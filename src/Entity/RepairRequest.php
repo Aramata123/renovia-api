@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'repair_request')]
 
-class RepairRequest
+class RepairRequest implements \App\Workflow\WorkflowSubject
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -92,5 +92,13 @@ class RepairRequest
     public function getAcceptedArtisan(): ?Artisan
     {
         return $this->acceptedArtisan;
+    }
+    public function getAgency(): Agency { return $this->housingCase->getHousing()->getAgency(); }
+    public function getWorkflowState(): string { return $this->status->value; }
+    public function setWorkflowState(string $state): void { $this->status = \App\Enum\DecisionStatus::from($state); }
+    public function assignAcceptedArtisan(Artisan $artisan): void
+    {
+        if ($this->status !== \App\Enum\DecisionStatus::ACCEPTED || $this->acceptedArtisan !== null) { throw new \DomainException('Demande déjà attribuée ou non acceptée.'); }
+        $this->acceptedArtisan = $artisan;
     }
 }

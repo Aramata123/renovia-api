@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'intervention')]
 
-class Intervention
+class Intervention implements \App\Workflow\WorkflowSubject
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -48,5 +48,8 @@ class Intervention
     {
         return $this->status;
     }
+    public function getAgency(): Agency { return $this->quote->getAgency(); }
+    public function getWorkflowState(): string { return $this->status->value; }
+    public function setWorkflowState(string $state): void { $this->status = \App\Enum\InterventionStatus::from($state); }
 
 }

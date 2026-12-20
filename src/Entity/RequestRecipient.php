@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'request_recipient')]
 #[ORM\UniqueConstraint(name: 'uniq_request_artisan', columns: ['request_id', 'artisan_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_accepted_recipient_per_request', columns: ['accepted_request_id'])]
-class RequestRecipient
+class RequestRecipient implements \App\Workflow\WorkflowSubject
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -54,5 +54,8 @@ class RequestRecipient
     {
         return $this->status;
     }
+    public function getAgency(): Agency { return $this->request->getAgency(); }
+    public function getWorkflowState(): string { return $this->status->value; }
+    public function setWorkflowState(string $state): void { $this->status = \App\Enum\DecisionStatus::from($state); }
 
 }

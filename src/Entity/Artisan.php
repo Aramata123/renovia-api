@@ -11,6 +11,8 @@ use Doctrine\ORM\Mapping as ORM;
 
 class Artisan
 {
+    use Coordinates;
+    public function updateProfile(string $name, ?string $trade, bool $available): void { $this->name = $name; $this->trade = $trade; $this->available = $available; }
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

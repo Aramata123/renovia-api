@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'repair_quote')]
 
-class Quote
+class Quote implements \App\Workflow\WorkflowSubject
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -57,5 +57,8 @@ class Quote
     {
         return $this->status;
     }
+    public function getAgency(): Agency { return $this->recipient->getAgency(); }
+    public function getWorkflowState(): string { return $this->status->value; }
+    public function setWorkflowState(string $state): void { $this->status = \App\Enum\DecisionStatus::from($state); }
 
 }

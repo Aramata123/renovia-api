@@ -113,6 +113,10 @@ try {
     if ($initialSchema->hasTable('invitation')) { $initialSchema->dropTable('invitation'); }
     if ($initialSchema->hasTable('workflow_history')) { $initialSchema->dropTable('workflow_history'); }
     $initialSchema->getTable('anomaly')->dropColumn('validation_status');
+    foreach (['housing', 'artisan'] as $table) {
+        $initialSchema->getTable($table)->dropColumn('latitude');
+        $initialSchema->getTable($table)->dropColumn('longitude');
+    }
     $migration = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $migration->up(new Doctrine\DBAL\Schema\Schema());
     check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $migration->getSql()), $initialSchema->toSql(new MySQL84Platform())), 'La migration initiale ne correspond plus au modèle initial.');

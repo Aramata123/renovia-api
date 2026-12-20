@@ -18,6 +18,7 @@ final class ApiInput
     public function read(Request $request, array $fields): array
     {
         $data = $request->toArray();
+        if (in_array(null, $data, true)) { throw new UnprocessableEntityHttpException('Les valeurs null ne sont pas acceptées ; omettre les champs facultatifs.'); }
         if (count($this->validator->validate($data, new Assert\Collection(fields: $fields))) > 0) {
             throw new UnprocessableEntityHttpException('Les champs fournis ne respectent pas le contrat.');
         }

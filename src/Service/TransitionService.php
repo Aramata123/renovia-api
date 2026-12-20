@@ -21,6 +21,7 @@ final class TransitionService
         $from = $subject->getWorkflowState();
         $machine->apply($subject, $transition);
         $id = $subject->getId() ?? throw new \LogicException('Le sujet doit être persisté avant une transition.');
-        $this->em->persist(new WorkflowHistory($subject->getAgency(), $actor, $subject::class, $id, $from, $subject->getWorkflowState(), $transition));
+        $type = $this->em->getClassMetadata($subject::class)->getName();
+        $this->em->persist(new WorkflowHistory($subject->getAgency(), $actor, $type, $id, $from, $subject->getWorkflowState(), $transition));
     }
 }

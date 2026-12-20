@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'uniq_housing_agency_reference', columns: ['agency_id', 'reference'])]
 class Housing
 {
+    use Coordinates;
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
