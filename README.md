@@ -22,7 +22,7 @@ API REST du projet scolaire RENOV-AI, développée avec Symfony. Elle porte les 
 - Montants stockés en décimal ; contrôles métier sur les rattachements aux dossiers/agences.
 - Correctifs Symfony appliqués dans la branche 7.4.
 
-Ces entités préparent les futurs endpoints. JWT, voters, filtre multi-agences, algorithme de proximité/disponibilité, traitements IA, transitions Workflow et emails restent dans leurs tickets dédiés. La présence d'un champ de statut ne signifie pas que son workflow est déjà implémenté.
+Le commit REN-99 a livré le modèle. La suite locale ajoute les premiers endpoints, JWT, voters et filtre d'agence décrits ci-dessous. L'algorithme de proximité/disponibilité, les traitements IA, les transitions Workflow et les emails restent à réaliser. La présence d'un champ de statut ne signifie pas que son workflow est déjà implémenté.
 
 Voir [le modèle et ses règles](docs/REN-99-modele-donnees.md) et [le brouillon de PR](docs/REN-99-pull-request.md).
 
@@ -30,6 +30,8 @@ Voir [le modèle et ses règles](docs/REN-99-modele-donnees.md) et [le brouillon
 
 ```powershell
 composer install
+$env:OPENSSL_CONF = 'C:/xampp/php/extras/ssl/openssl.cnf'
+php bin/console lexik:jwt:generate-keypair --skip-if-exists
 docker compose up -d --wait database
 php bin/console doctrine:migrations:migrate --no-interaction
 php -S 127.0.0.1:8000 -t public
@@ -64,7 +66,7 @@ php tests/Model/verify-mysql.php
 
 `verify-mysql.php` vérifie réellement la persistance, les enums, les décimaux, les partenariats et les contraintes SQL. Ses insertions sont contenues dans une transaction annulée en fin de test. Il ne valide pas encore un endpoint d'acceptation concurrente, qui relève de REN-105.
 
-Le script `verify-health.php` vérifie le passage par le noyau HTTP Symfony : GET retourne 200 avec un JSON de succès, POST retourne 405. Le chemin du test historique `HealthControllerTest.php` a été corrigé vers `/api/health` ; son exécution via PHPUnit exige encore l'installation et la configuration de la suite de REN-114.
+Le script `verify-health.php` vérifie le passage par le noyau HTTP Symfony : GET retourne 200 avec un JSON de succès, POST retourne 405. La suite PHPUnit est maintenant installée et exécutable avec `php bin/phpunit` ; PHPStan avec `composer analyse`. `composer test` lance PHPUnit et les deux scripts du modèle, avec MySQL de test disponible et les migrations appliquées.
 
 ## Résultats des tests réalisés
 
@@ -78,7 +80,62 @@ Vérifications effectuées sur MySQL 26.10.0.1 dans une base locale dédiée `re
 - Seconde acceptation de la même demande refusée par MySQL.
 - Tests métier hors connexion et endpoint de santé réussis ; lint PHP, YAML, conteneur, Composer et Compose vérifiés.
 
-Les données créées par `verify-mysql.php` sont annulées après chaque exécution. Le test vérifie les contraintes d'unicité mais ne simule pas encore deux requêtes HTTP concurrentes. JWT, isolation par filtre, décisions des demandes/devis et workflows complets restent à développer et tester dans leurs tickets.
+Les données créées par `verify-mysql.php` sont annulées après chaque exécution. Le test vérifie les contraintes d'unicité mais ne simule pas encore deux requêtes HTTP concurrentes. Les décisions des demandes/devis et workflows complets restent à développer et tester dans leurs tickets.
+
+## Suite du lot backend en développement local
+
+Le périmètre est l'ensemble des tickets attribués à Diallo Aramata, pas uniquement REN-99. Le suivi détaillé est dans [SUIVI-BACKEND.md](docs/SUIVI-BACKEND.md). Cette section décrit les ajouts locaux après le commit REN-99 ; elle ne signifie pas que tout le lot Jira est terminé.
+
+### Routes actuellement implémentées
+
+| Méthode | Route | Fonction |
+| --- | --- | --- |
+| GET | `/api/v1/health` | Santé de l'API ; `/api/health` reste compatible |
+| POST | `/api/v1/agencies/register` | Création d'agence et compte administrateur |
+| POST | `/api/v1/artisans/register` | Inscription indépendante d'un artisan |
+| POST | `/api/v1/auth/login` | Connexion email/mot de passe et émission JWT |
+| GET | `/api/v1/me` | Profil du compte authentifié |
+| GET | `/api/v1/users` | Comptes de l'agence, réservé à son administrateur |
+| POST | `/api/v1/users/{id}/deactivate` | Désactivation d'un autre compte de son agence |
+| GET, POST | `/api/v1/housing` | Liste paginée et création des logements |
+| GET, PUT, DELETE | `/api/v1/housing/{id}` | Consultation, remplacement des données et suppression sans cascade |
+| GET, POST | `/api/v1/housing/{id}/cases` | Historique paginé et création d'un dossier |
+| GET, PUT, DELETE | `/api/v1/cases/{id}` | Consultation, remplacement du titre/commentaire et suppression sans cascade |
+| POST | `/api/v1/cases/{id}/close` | Clôture d'un dossier |
+| GET | `/api/v1/doc.json` | Document OpenAPI des routes présentes, authentification requise |
+| POST | `/api/v1/cases/{id}/photos` | Upload multipart privé, champ `file`, agence du dossier obligatoire |
+| GET | `/api/v1/photos/{id}` | Photo privée ; `?thumbnail=1` pour la miniature |
+
+Les suppressions ayant des dépendances sont refusées par les clés étrangères avec HTTP 409, pour conserver les historiques. PUT remplace les champs modifiables ; un champ facultatif omis est remis à NULL. Les listes de logements/dossiers utilisent `?page=1` et une taille fixe de 20.
+
+Les routes protégées exigent `Authorization: Bearer <token>`. Les rôles ne sont jamais acceptés dans les inscriptions publiques. Les mots de passe sont hachés via Symfony ; les profils n'exposent ni hash ni mot de passe. Les JWT expirent après une heure. Les comptes désactivés sont refusés à la connexion et lors de l'utilisation d'un jeton.
+
+Le filtre Doctrine est activé pour les requêtes API authentifiées et son agence provient du compte connecté. Les voters complètent l'isolation. Un artisan indépendant n'a pas d'accès au répertoire immobilier d'une agence ; son futur accès aux seules demandes reçues reste à développer avec REN-105.
+
+Les erreurs API sont rendues en JSON sans trace ni SQL. Les charges JSON sont contrôlées et les champs inconnus refusés ; la limite globale est de 120 requêtes/minute/IP, la connexion est limitée à 5 tentatives/minute. Les logs applicatifs ajoutés contiennent l'identifiant de requête, la route, la méthode et le statut, sans corps, mot de passe ou jeton. L'en-tête `X-Request-ID` permet la corrélation. CORS est limité à l'origine configurée dans `CORS_ALLOW_ORIGIN`.
+
+Pour développer sous XAMPP, `ext-sodium` doit être activée dans le php.ini utilisé par la CLI, en plus de `pdo_mysql` et OpenSSL. Les clés JWT générées dans `config/jwt/` sont ignorées par Git. Sous Windows, `OPENSSL_CONF` aide OpenSSL à trouver son fichier de configuration. En production, utiliser des clés propres au déploiement, `APP_ENV=prod`, `APP_DEBUG=0`, un `APP_SECRET` privé et HTTPS.
+
+La migration `Version20261220000001` ajoute l'état actif des comptes. Après récupération de ces ajouts : appliquer les nouvelles migrations en développement et en test. Tests ajoutés : 19 tests PHPUnit / 80 assertions, comprenant JWT valide/invalide, mot de passe erroné, désactivation, refus de rôle injecté, accès inter-agences, parcours logement/dossier, protections API, clients externes simulés, données de démonstration et upload/lecture miniature. PHPStan niveau 5 passe avec son extension Doctrine.
+
+Les photos acceptées sont JPEG, PNG ou WebP, au maximum 8 Mio et 6 mégapixels. GD décode puis réencode l'image en JPEG (qualité 85, grand côté limité à 1920 pixels) et crée une miniature de 320 pixels. Cette normalisation supprime les métadonnées sources et ne conserve pas les animations ni la transparence. Les fichiers sont stockés sous un nom aléatoire dans `var/storage`, hors du répertoire public. Une fausse image avec une extension JPEG est refusée d'après son contenu. L'extension PHP GD est requise et a été activée dans le XAMPP local ; une sauvegarde du php.ini précédent est conservée dans `var/`.
+
+Les clés JWT et leur phrase de passe locale sont conservées dans des fichiers ignorés par Git (`config/jwt/`, `.env.local`, `.env.test.local`). Le fichier `.env` versionné ne contient pas la phrase de passe générée localement.
+
+### Démonstration et sauvegardes
+
+```powershell
+php bin/console app:demo-data --password="Mot-de-passe-demo-123!"
+php bin/console app:database:backup
+```
+
+Le jeu démo est interdit en production, n'efface rien et ne duplique pas les comptes s'il est déjà chargé. Il crée les comptes `admin-demo@renovia.test`, `admin-b-demo@renovia.test`, `agent-demo@renovia.test`, `artisan-demo@renovia.test` avec le mot de passe explicitement fourni. Ce sont des comptes de démonstration locaux, jamais des comptes de production.
+
+La sauvegarde utilise le service MySQL du Compose et écrit un fichier dans `var/backups/`, ignoré par Git. Une restauration réelle dans `renovia_restore_test` a été testée : schéma Doctrine synchronisé et tests de persistance réussis. Une sauvegarde contient potentiellement des données personnelles : la conserver dans un emplacement protégé et ne jamais la pousser sur GitHub.
+
+Les clients externes FastAPI et collecte VM4 sont configurables via `AI_BASE_URL`, `AI_ANALYSIS_PATH`, `AI_API_KEY`, `DATASET_COLLECTOR_URL`, `DATASET_COLLECTOR_KEY` dans `.env.local`. Ces paramètres sont volontairement vides tant que les contrats ne sont pas fournis. Le client FastAPI borne les délais, interdit les redirections, propose une clé d'API et un identifiant d'opération ; seul le GET de suivi est réessayé automatiquement. Les formats HTTP testés sont des propositions d'adaptation et doivent être validés avec les équipes avant tout branchement réel. Aucun service externe réel n'a été validé.
+
+La [planification relative REN-9 et REN-10](docs/REN-9-REN-10-planification.md) est une proposition à relire en équipe ; ses estimations ne sont pas des dates de livraison validées.
 
 ## Méthode Git
 

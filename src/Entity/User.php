@@ -6,15 +6,20 @@ namespace App\Entity;
 
 use App\Enum\UserRole;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'app_user')]
-class User
+class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $active = true;
 
     public function __construct(
         #[ORM\ManyToOne(targetEntity: Agency::class)]
@@ -60,5 +65,29 @@ class User
     public function getRoles(): array
     {
         return $this->roles;
+    }
+
+    public function getUserIdentifier(): string
+    {
+        return $this->email;
+    }
+
+    public function getPassword(): string
+    {
+        return $this->passwordHash;
+    }
+
+    public function eraseCredentials(): void
+    {
+    }
+
+    public function isActive(): bool
+    {
+        return $this->active;
+    }
+
+    public function deactivate(): void
+    {
+        $this->active = false;
     }
 }

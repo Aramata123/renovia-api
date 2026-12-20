@@ -107,9 +107,12 @@ try {
     check(str_contains(implode("\n", $sql), 'GENERATED ALWAYS AS'), 'Colonne de protection du dossier actif absente.');
     check($schema->getTable('request_recipient')->hasIndex('uniq_accepted_recipient_per_request'), 'Protection contre deux acceptations absente.');
     require dirname(__DIR__, 2).'/migrations/Version20261220000000.php';
+    // The initial migration predates REN-96's account activation column.
+    $initialSchema = clone $schema;
+    $initialSchema->getTable('app_user')->dropColumn('active');
     $migration = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $migration->up(new Doctrine\DBAL\Schema\Schema());
-    check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $migration->getSql()), $sql), 'La migration ne correspond plus au modèle.');
+    check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $migration->getSql()), $initialSchema->toSql(new MySQL84Platform())), 'La migration initiale ne correspond plus au modèle initial.');
     $rollback = new DoctrineMigrations\Version20261220000000($manager->getConnection(), new Psr\Log\NullLogger());
     $rollback->down(new Doctrine\DBAL\Schema\Schema());
     check(sameQueries(array_map(static fn ($query) => $query->getStatement(), $rollback->getSql()), $schema->toDropSql(new MySQL84Platform())), 'Rollback différent du schéma attendu.');

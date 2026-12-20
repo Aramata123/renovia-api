@@ -77,6 +77,12 @@ class HousingCase
         return $this->closedAt;
     }
 
+    public function updateDetails(string $title, ?string $comment): void
+    {
+        $this->title = $title;
+        $this->comment = $comment;
+    }
+
     public function close(\DateTimeImmutable $closedAt): void
     {
         if ($closedAt < $this->createdAt || $this->closedAt !== null) {

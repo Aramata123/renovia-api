@@ -60,4 +60,12 @@ class Housing
     {
         return $this->surfaceM2;
     }
+
+    public function updateDetails(string $reference, ?string $address, ?string $type, ?string $surfaceM2): void
+    {
+        $this->reference = $reference;
+        $this->address = $address;
+        $this->type = $type;
+        $this->surfaceM2 = $surfaceM2;
+    }
 }
